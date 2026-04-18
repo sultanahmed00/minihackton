@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Request — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="explore.html">Explore</a></li>
+            <li><a href="messaging.html">Messages</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1 id="title">Request</h1>
+        <p id="meta"></p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container">
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top: 0">Description</h3>
+              <p id="description" style="white-space: pre-wrap"></p>
+              <div class="request-meta" id="tags"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin-top: 0">AI summary</h3>
+              <p class="card-muted" id="summary"></p>
+              <div class="ai-panel" style="margin-top: 1rem">
+                <p class="ai-hint" style="margin: 0">Helper list &amp; actions</p>
+                <div id="helpers" style="margin-top: 0.5rem"></div>
+                <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem">
+                  <button type="button" class="btn btn-primary" id="btn-help">I can help</button>
+                  <button type="button" class="btn btn-secondary" id="btn-solved">Mark as solved</button>
+                  <a class="btn btn-secondary" id="link-chat" href="messaging.html">Open messages</a>
+                </div>
+                <p class="card-muted" id="action-note" style="margin-top: 0.75rem; font-size: 0.85rem"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, formatDate, escapeHtml, Store } from "./js/app.js";
+      import { summarizeRequest } from "./js/ai.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("id");
+      let req = id ? Store.getRequestById(id) : null;
+
+      if (!req) {
+        document.getElementById("title").textContent = "Not found";
+        document.getElementById("description").textContent = "This request does not exist.";
+        throw new Error("missing request");
+      }
+
+      function render() {
+        req = Store.getRequestById(req.id);
+        document.getElementById("title").textContent = req.title;
+        document.getElementById("meta").innerHTML = `${escapeHtml(req.category || "General")} ·
+          <span class="badge ${
+            req.urgency === "urgent"
+              ? "badge-urgent"
+              : req.urgency === "medium"
+                ? "badge-medium"
+                : "badge-low"
+          }">${escapeHtml(req.urgency)}</span> · ${formatDate(req.createdAt)} ·
+          <strong>${escapeHtml(req.status)}</strong>`;
+        document.getElementById("description").textContent = req.description || "";
+        document.getElementById("tags").innerHTML = (req.tags || [])
+          .map((t) => `<span class="tag">${escapeHtml(t)}</span>`)
+          .join(" ");
+        document.getElementById("summary").textContent = summarizeRequest(req.title, req.description);
+
+        const users = Store.getUsers();
+        const helperIds = req.helpers || [];
+        const helperEls = helperIds
+          .map((hid) => {
+            const u = users.find((x) => x.id === hid);
+            return u ? `<span class="tag">${escapeHtml(u.name)}</span>` : "";
+          })
+          .filter(Boolean);
+        document.getElementById("helpers").innerHTML = helperEls.length
+          ? helperEls.join(" ")
+          : `<span class="card-muted">No helpers yet.</span>`;
+
+        const isOwner = req.userId === user.id;
+        const already = helperIds.includes(user.id);
+        document.getElementById("btn-help").style.display =
+          !isOwner && req.status === "open" && !already ? "inline-flex" : "none";
+        document.getElementById("btn-help").disabled = already;
+        document.getElementById("btn-solved").style.display =
+          isOwner && req.status === "open" ? "inline-flex" : "none";
+        document.getElementById("action-note").textContent = isOwner
+          ? "You're the requester. Mark solved when your problem is resolved."
+          : already
+            ? "You're on the helper list. Use messages to coordinate."
+            : "Offer help to join the helper list and boost trust when the request is solved.";
+
+        document.getElementById("link-chat").href =
+          "messaging.html?request=" + encodeURIComponent(req.id);
+      }
+
+      document.getElementById("btn-help").addEventListener("click", () => {
+        const helpers = [...(req.helpers || [])];
+        if (helpers.includes(user.id)) return;
+        helpers.push(user.id);
+        Store.updateRequest(req.id, { helpers });
+
+        let u = Store.getUsers().find((x) => x.id === user.id);
+        const ts = (u.trustScore ?? 10) + 2;
+        const helped = (u.helpedCount || 0) + 1;
+        Store.updateUser(user.id, { trustScore: ts, helpedCount: helped });
+
+        const owner = Store.getUsers().find((x) => x.id === req.userId);
+        if (owner) {
+          Store.addNotification({
+            id: "n_" + Date.now() + "_" + owner.id,
+            userId: owner.id,
+            type: "helper_joined",
+            text: `${user.name} offered to help: ${req.title}`,
+            read: false,
+            createdAt: Date.now(),
+            link: `request-detail.html?id=${encodeURIComponent(req.id)}`,
+          });
+        }
+        render();
+      });
+
+      document.getElementById("btn-solved").addEventListener("click", () => {
+        Store.updateRequest(req.id, { status: "solved", solvedAt: Date.now(), solvedBy: user.id });
+        (req.helpers || []).forEach((hid) => {
+          const u = Store.getUsers().find((x) => x.id === hid);
+          if (!u) return;
+          Store.updateUser(hid, {
+            trustScore: (u.trustScore ?? 10) + 5,
+            contributions: (u.contributions || 0) + 1,
+            badges: Array.from(new Set([...(u.badges || []), "Problem Solver"])),
+          });
+          Store.addNotification({
+            id: "n_" + Date.now() + "_" + hid,
+            userId: hid,
+            type: "solved",
+            text: `Marked solved: ${req.title}`,
+            read: false,
+            createdAt: Date.now(),
+            link: `request-detail.html?id=${encodeURIComponent(req.id)}`,
+          });
+        });
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>

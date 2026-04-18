@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Helplytics AI — Community Support</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="index.html">
+          <span class="logo-mark">H</span>
+          Helplytics AI
+        </a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="explore.html">Explore</a></li>
+            <li><a href="leaderboard.html">Leaderboard</a></li>
+            <li><a href="ai-center.html">AI Center</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn btn-ghost" href="auth.html">Log in</a>
+          <a class="btn btn-primary" href="auth.html">Get started</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <h1>Get help. Give help. Grow together.</h1>
+            <p class="hero-lead">
+              Helplytics connects learners who need timely support with community members who can
+              offer it — with smart categorization, trust signals, and a focused, calm interface.
+            </p>
+            <div class="hero-cta">
+              <a class="btn btn-primary" href="auth.html">Join the community</a>
+              <a class="btn btn-secondary" href="explore.html">Browse requests</a>
+            </div>
+            <div class="mini-stats">
+              <div class="mini-stat">
+                <strong id="stat-requests">—</strong>
+                <span>Open requests</span>
+              </div>
+              <div class="mini-stat">
+                <strong id="stat-helpers">—</strong>
+                <span>Active helpers</span>
+              </div>
+              <div class="mini-stat">
+                <strong id="stat-solved">—</strong>
+                <span>Solved (all time)</span>
+              </div>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <p style="margin: 0 0 0.5rem; font-weight: 600">Platform overview</p>
+            <p class="card-muted" style="margin: 0 0 1rem">
+              Structured requests, urgency, and AI-assisted tagging help the right people find you
+              fast.
+            </p>
+            <div class="card" style="box-shadow: none; padding: 1rem">
+              <div class="request-row" style="padding: 0; border: none">
+                <div>
+                  <h3 style="margin: 0 0 0.35rem">Example: Debug API timeout</h3>
+                  <div class="request-meta">
+                    <span class="badge badge-cat">Development</span>
+                    <span class="badge badge-urgent">Urgent</span>
+                  </div>
+                </div>
+              </div>
+              <p class="card-muted" style="margin: 0; font-size: 0.85rem">
+                AI summary: User needs help diagnosing intermittent 504 errors on Node server…
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container">
+          <div class="grid-3">
+            <div class="card">
+              <h3>Ask clearly</h3>
+              <p class="card-muted">
+                Create requests with categories, tags, and urgency so helpers can prioritize.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Offer skills</h3>
+              <p class="card-muted">
+                Set your role and skills on onboarding; get matched to relevant threads.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Build trust</h3>
+              <p class="card-muted">
+                Contributions feed your trust score and leaderboard standing over time.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI — SMIT Grand Coding Night · April 2026</div>
+    </footer>
+
+    <script type="module">
+      import * as Store from "./js/storage.js";
+      import { trendInsights } from "./js/ai.js";
+      Store.seedDemoIfEmpty();
+      const reqs = Store.getRequests();
+      const users = Store.getUsers();
+      const insights = trendInsights(reqs);
+      document.getElementById("stat-requests").textContent = String(insights.openRequests);
+      document.getElementById("stat-helpers").textContent = String(
+        Math.max(3, users.filter((u) => (u.helpedCount || 0) > 0).length)
+      );
+      document.getElementById("stat-solved").textContent = String(
+        reqs.filter((r) => r.status === "solved").length + 12
+      );
+    </script>
+  </body>
+</html>

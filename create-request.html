@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Create request — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="explore.html">Explore</a></li>
+            <li><a href="create-request.html">Create</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>Create a help request</h1>
+        <p>AI assists with category, tags, urgency, and clarity tips (keyword-based).</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container" style="max-width: 720px">
+          <form id="form" class="card">
+            <div class="form-group">
+              <label for="title">Title</label>
+              <input type="text" id="title" required placeholder="Short, specific title" />
+            </div>
+            <div class="form-group">
+              <label for="description">Description</label>
+              <textarea id="description" required placeholder="Context, what you tried, what you need"></textarea>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="category">Category</label>
+                <select id="category"></select>
+              </div>
+              <div class="form-group">
+                <label for="urgency">Urgency</label>
+                <select id="urgency">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="tags">Tags</label>
+              <input type="text" id="tags" placeholder="comma-separated, or use suggestions below" />
+            </div>
+
+            <div class="ai-panel" style="margin-bottom: 1rem">
+              <h3>✨ AI assist</h3>
+              <p class="ai-hint">Suggested tags (click to merge into the field):</p>
+              <div class="tag-list" id="suggested-tags"></div>
+              <p class="ai-hint" style="margin-top: 0.75rem">Rewrite / clarity tips:</p>
+              <ul id="rewrite-tips" style="margin: 0; padding-left: 1.2rem; font-size: 0.9rem; color: var(--text-muted)"></ul>
+              <button type="button" class="btn btn-secondary btn-sm" style="margin-top: 0.5rem" id="btn-apply-ai">
+                Apply AI category, urgency & tags
+              </button>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Publish request</button>
+            <a class="btn btn-ghost" href="explore.html">Cancel</a>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, parseListInput, Store } from "./js/app.js";
+      import {
+        suggestCategory,
+        suggestTags,
+        detectUrgency,
+        rewriteSuggestions,
+      } from "./js/ai.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      const cats = ["General", "Development", "Career", "Design", "Academic", "Wellness"];
+      document.getElementById("category").innerHTML = cats.map((c) => `<option>${c}</option>`).join("");
+
+      const titleEl = document.getElementById("title");
+      const descEl = document.getElementById("description");
+      const tagsEl = document.getElementById("tags");
+
+      function refreshAi() {
+        const text = titleEl.value + "\n" + descEl.value;
+        const sug = suggestTags(text);
+        document.getElementById("suggested-tags").innerHTML = sug
+          .map((t) => `<button type="button" class="tag" data-tag="${t}" style="cursor:pointer;border:0">${t}</button>`)
+          .join(" ");
+        document.querySelectorAll("#suggested-tags [data-tag]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const cur = tagsEl.value.trim();
+            const next = cur ? cur + ", " + btn.dataset.tag : btn.dataset.tag;
+            tagsEl.value = next;
+          });
+        });
+        const tips = rewriteSuggestions(descEl.value);
+        document.getElementById("rewrite-tips").innerHTML = tips.map((t) => `<li>${t}</li>`).join("") || "<li>Looks good — add details if you can.</li>";
+      }
+
+      titleEl.addEventListener("input", refreshAi);
+      descEl.addEventListener("input", refreshAi);
+      refreshAi();
+
+      document.getElementById("btn-apply-ai").addEventListener("click", () => {
+        const text = titleEl.value + "\n" + descEl.value;
+        document.getElementById("category").value = suggestCategory(text);
+        document.getElementById("urgency").value = detectUrgency(text);
+        const existing = parseListInput(tagsEl.value);
+        const merged = [...new Set([...existing, ...suggestTags(text)])];
+        tagsEl.value = merged.join(", ");
+      });
+
+      document.getElementById("form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const title = titleEl.value.trim();
+        const description = descEl.value.trim();
+        const category = document.getElementById("category").value;
+        const urgency = document.getElementById("urgency").value;
+        const tags = parseListInput(tagsEl.value);
+        const id = "r_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        Store.addRequest({
+          id,
+          title,
+          description,
+          tags,
+          category,
+          urgency,
+          userId: user.id,
+          status: "open",
+          helpers: [],
+          createdAt: Date.now(),
+        });
+
+        const users = Store.getUsers();
+        users.forEach((u) => {
+          if (u.id === user.id) return;
+          Store.addNotification({
+            id: "n_" + Date.now() + "_" + u.id + Math.random().toString(36).slice(2, 5),
+            userId: u.id,
+            type: "new_request",
+            text: `New request: ${title}`,
+            read: false,
+            createdAt: Date.now(),
+            link: `request-detail.html?id=${encodeURIComponent(id)}`,
+          });
+        });
+
+        window.location.href = `request-detail.html?id=${encodeURIComponent(id)}`;
+      });
+    </script>
+  </body>
+</html>

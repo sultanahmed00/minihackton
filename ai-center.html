@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Center — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="ai-center.html">AI Center</a></li>
+            <li><a href="explore.html">Explore</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>AI Center</h1>
+        <p>Keyword-driven insights, tag suggestions, and trends from live request data.</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container">
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top: 0">Community trends</h3>
+              <p class="card-muted" id="trends"></p>
+              <div class="ai-panel" style="margin-top: 1rem">
+                <h3 style="margin-top: 0">Suggestions for you</h3>
+                <p class="ai-hint" id="suggest"></p>
+              </div>
+            </div>
+            <div class="card">
+              <h3 style="margin-top: 0">Try a quick categorization</h3>
+              <div class="form-group">
+                <label for="sample">Paste a problem statement</label>
+                <textarea id="sample" placeholder="Describe an issue…"></textarea>
+              </div>
+              <button type="button" class="btn btn-secondary" id="analyze">Analyze</button>
+              <div class="ai-panel" style="margin-top: 1rem">
+                <p class="ai-hint" style="margin: 0"><strong>Detected category:</strong> <span id="out-cat">—</span></p>
+                <p class="ai-hint"><strong>Urgency:</strong> <span id="out-urg">—</span></p>
+                <p class="ai-hint"><strong>Suggested tags:</strong></p>
+                <div class="tag-list" id="out-tags"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, Store } from "./js/app.js";
+      import { trendInsights, suggestCategory, detectUrgency, suggestTags } from "./js/ai.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      const requests = Store.getRequests();
+      const t = trendInsights(requests);
+      document.getElementById("trends").textContent = `Open requests: ${t.openRequests}. Total tracked: ${t.total}. Most common category: ${t.topCategory}.`;
+
+      const skills = (user.skills || []).join(" ");
+      document.getElementById("suggest").textContent = skills
+        ? `Based on your skills (${skills}), consider filtering Explore with related tags and offering help on ${t.topCategory} threads.`
+        : "Add skills on your profile to get sharper suggestions.";
+
+      document.getElementById("analyze").addEventListener("click", () => {
+        const text = document.getElementById("sample").value;
+        document.getElementById("out-cat").textContent = suggestCategory(text);
+        document.getElementById("out-urg").textContent = detectUrgency(text);
+        document.getElementById("out-tags").innerHTML = suggestTags(text)
+          .map((x) => `<span class="tag">${x}</span>`)
+          .join(" ");
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Notifications — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="notifications.html">Notifications</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>Notifications</h1>
+        <p>New requests, help updates, and status changes.</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container" style="max-width: 720px">
+          <div class="card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem">
+              <h3 style="margin: 0">Inbox</h3>
+              <button type="button" class="btn btn-secondary btn-sm" id="mark-all">Mark all read</button>
+            </div>
+            <div id="list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, formatDate, escapeHtml, Store } from "./js/app.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      function render() {
+        const all = Store.getNotifications()
+          .filter((n) => n.userId === user.id)
+          .sort((a, b) => b.createdAt - a.createdAt);
+        const el = document.getElementById("list");
+        if (!all.length) {
+          el.innerHTML = `<p class="empty-state">You're all caught up.</p>`;
+          return;
+        }
+        el.innerHTML = all
+          .map((n) => {
+            const link = n.link ? `<a href="${escapeHtml(n.link)}">Open</a>` : "";
+            const unread = !n.read ? "background: var(--accent-soft); border-radius: 8px; padding: 0.75rem;" : "";
+            return `<div class="request-row" style="${unread} border-bottom: 1px solid var(--border);">
+              <div>
+                <p style="margin:0 0 0.25rem">${escapeHtml(n.text)}</p>
+                <span class="card-muted" style="font-size:0.8rem">${formatDate(n.createdAt)} · ${escapeHtml(n.type || "update")}</span>
+                ${link ? `<div style="margin-top:0.35rem">${link}</div>` : ""}
+              </div>
+              ${
+                !n.read
+                  ? `<button type="button" class="btn btn-ghost btn-sm" data-nid="${escapeHtml(n.id)}">Read</button>`
+                  : ""
+              }
+            </div>`;
+          })
+          .join("");
+        el.querySelectorAll("[data-nid]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            Store.markNotificationRead(btn.getAttribute("data-nid"), user.id);
+            render();
+          });
+        });
+      }
+
+      document.getElementById("mark-all").addEventListener("click", () => {
+        const list = Store.getNotifications();
+        list.forEach((n) => {
+          if (n.userId === user.id) n.read = true;
+        });
+        Store.saveNotifications(list);
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Explore — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="explore.html">Explore</a></li>
+            <li><a href="create-request.html">Create</a></li>
+            <li><a href="messaging.html">Messages</a></li>
+            <li><a href="notifications.html">Notifications</a></li>
+            <li><a href="profile.html">Profile</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>Explore requests</h1>
+        <p>Filter by category, urgency, skills, and location (location matches requester profile).</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container">
+          <div class="card" style="margin-bottom: 1rem">
+            <div class="grid-2">
+              <div class="form-group" style="margin: 0">
+                <label for="q">Search</label>
+                <input type="search" id="q" placeholder="Title or description" />
+              </div>
+              <div class="form-group" style="margin: 0">
+                <label for="category">Category</label>
+                <select id="category">
+                  <option value="">All</option>
+                  <option>General</option>
+                  <option>Development</option>
+                  <option>Career</option>
+                  <option>Design</option>
+                  <option>Academic</option>
+                  <option>Wellness</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0">
+                <label for="urgency">Urgency</label>
+                <select id="urgency">
+                  <option value="">All</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="medium">Medium</option>
+                  <option value="low">Low</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin: 0">
+                <label for="skill">Skill / tag</label>
+                <input type="text" id="skill" placeholder="e.g. javascript" />
+              </div>
+              <div class="form-group" style="margin: 0">
+                <label for="location">Location</label>
+                <input type="text" id="location" placeholder="e.g. Remote" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div id="list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, formatDate, escapeHtml, Store } from "./js/app.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      const users = Store.getUsers();
+      function userLocation(uid) {
+        const u = users.find((x) => x.id === uid);
+        return (u && u.location) || "";
+      }
+
+      function render() {
+        const q = document.getElementById("q").value.trim().toLowerCase();
+        const cat = document.getElementById("category").value;
+        const urg = document.getElementById("urgency").value;
+        const skill = document.getElementById("skill").value.trim().toLowerCase();
+        const loc = document.getElementById("location").value.trim().toLowerCase();
+
+        let list = Store.getRequests().filter((r) => r.status === "open");
+        if (cat) list = list.filter((r) => (r.category || "General") === cat);
+        if (urg) list = list.filter((r) => r.urgency === urg);
+        if (skill) {
+          list = list.filter((r) => {
+            const tags = (r.tags || []).join(" ").toLowerCase();
+            const t = (r.title + " " + r.description).toLowerCase();
+            return tags.includes(skill) || t.includes(skill);
+          });
+        }
+        if (loc) {
+          list = list.filter((r) => userLocation(r.userId).toLowerCase().includes(loc));
+        }
+        if (q) {
+          list = list.filter((r) => {
+            const t = (r.title + " " + r.description).toLowerCase();
+            return t.includes(q);
+          });
+        }
+        list.sort((a, b) => b.createdAt - a.createdAt);
+
+        const el = document.getElementById("list");
+        if (!list.length) {
+          el.innerHTML = `<p class="empty-state">No matching requests. Try clearing filters or <a href="create-request.html">create one</a>.</p>`;
+          return;
+        }
+        el.innerHTML = list
+          .map(
+            (r) => `
+          <div class="request-row">
+            <div>
+              <h3><a href="request-detail.html?id=${encodeURIComponent(r.id)}">${escapeHtml(r.title)}</a></h3>
+              <p class="card-muted" style="margin: 0.25rem 0 0.5rem; font-size: 0.9rem">${escapeHtml((r.description || "").slice(0, 160))}${(r.description || "").length > 160 ? "…" : ""}</p>
+              <div class="request-meta">
+                <span class="badge badge-cat">${escapeHtml(r.category || "General")}</span>
+                <span class="badge ${
+                  r.urgency === "urgent"
+                    ? "badge-urgent"
+                    : r.urgency === "medium"
+                      ? "badge-medium"
+                      : "badge-low"
+                }">${escapeHtml(r.urgency)}</span>
+                ${(r.tags || []).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join("")}
+                <span class="card-muted">${formatDate(r.createdAt)}</span>
+              </div>
+            </div>
+            <a class="btn btn-secondary btn-sm" href="request-detail.html?id=${encodeURIComponent(r.id)}">Open</a>
+          </div>`
+          )
+          .join("");
+      }
+
+      ["q", "category", "urgency", "skill", "location"].forEach((id) => {
+        document.getElementById(id).addEventListener("input", render);
+        document.getElementById(id).addEventListener("change", render);
+      });
+      render();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Onboarding — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="section">
+      <div class="container" style="max-width: 560px">
+        <div class="page-title">
+          <h1>Tell us about you</h1>
+          <p>Skills and interests power better matches. AI suggestions below are keyword-based hints.</p>
+        </div>
+
+        <form id="form-onboard" class="card">
+          <div class="form-group">
+            <label for="name">Name</label>
+            <input type="text" id="name" name="name" required placeholder="Your display name" />
+          </div>
+          <div class="form-group">
+            <label for="skills">Skills (comma-separated)</label>
+            <input type="text" id="skills" name="skills" placeholder="e.g. JavaScript, Teaching" />
+          </div>
+          <div class="form-group">
+            <label for="interests">Interests (comma-separated)</label>
+            <input type="text" id="interests" name="interests" placeholder="e.g. Web, Open source" />
+          </div>
+          <div class="form-group">
+            <label for="location">Location</label>
+            <input type="text" id="location" name="location" placeholder="City or Remote" />
+          </div>
+
+          <div class="ai-panel" style="margin-bottom: 1rem">
+            <h3>✨ AI suggestions</h3>
+            <p class="ai-hint" style="margin-top: 0">
+              Based on your interests and skills, you might <strong>help others with</strong>:
+            </p>
+            <div class="tag-list" id="suggest-offer"></div>
+            <p class="ai-hint"><strong>You might want help with</strong>:</p>
+            <div class="tag-list" id="suggest-need"></div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block">Finish & go to dashboard</button>
+        </form>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, parseListInput, Store } from "./js/app.js";
+      import { suggestSkillsToOffer, suggestAreasNeedingHelp } from "./js/ai.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: false });
+      if (!user) throw new Error("no user");
+
+      if (user.name) {
+        window.location.href = "dashboard.html";
+      }
+
+      const skillsEl = document.getElementById("skills");
+      const interestsEl = document.getElementById("interests");
+
+      function refreshAi() {
+        const skills = parseListInput(skillsEl.value);
+        const interests = parseListInput(interestsEl.value);
+        const offer = suggestSkillsToOffer(interests, skills);
+        const need = suggestAreasNeedingHelp(skills);
+        document.getElementById("suggest-offer").innerHTML = offer.map((t) => `<span class="tag">${t}</span>`).join("");
+        document.getElementById("suggest-need").innerHTML = need.map((t) => `<span class="tag">${t}</span>`).join("");
+      }
+
+      skillsEl.addEventListener("input", refreshAi);
+      interestsEl.addEventListener("input", refreshAi);
+      refreshAi();
+
+      document.getElementById("form-onboard").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = document.getElementById("name").value.trim();
+        const skills = parseListInput(document.getElementById("skills").value);
+        const interests = parseListInput(document.getElementById("interests").value);
+        const location = document.getElementById("location").value.trim();
+        Store.updateUser(user.id, { name, skills, interests, location });
+        window.location.href = "dashboard.html";
+      });
+    </script>
+  </body>
+</html>

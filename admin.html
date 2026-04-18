@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="admin.html">Admin</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>Admin panel</h1>
+        <p>Bonus: manage requests, moderate content, simple analytics (local demo).</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container">
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top: 0">Analytics</h3>
+              <p id="analytics" class="card-muted"></p>
+            </div>
+            <div class="card">
+              <h3 style="margin-top: 0">Moderation note</h3>
+              <p class="card-muted">
+                In production this would be role-guarded. Here, any logged-in user can remove a request
+                from the feed for demo purposes.
+              </p>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 1rem">
+            <h3 style="margin-top: 0">All requests</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Owner</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, escapeHtml, Store } from "./js/app.js";
+      import { trendInsights } from "./js/ai.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      function refresh() {
+        const requests = Store.getRequests();
+        const users = Store.getUsers();
+        const t = trendInsights(requests);
+        document.getElementById("analytics").textContent = `Users: ${users.length}. Requests: ${requests.length}. Open: ${t.openRequests}. Top category: ${t.topCategory}.`;
+
+        document.getElementById("rows").innerHTML = requests
+          .map((r) => {
+            const owner = users.find((u) => u.id === r.userId);
+            const on = owner ? owner.name || owner.email : r.userId;
+            return `<tr>
+              <td><a href="request-detail.html?id=${encodeURIComponent(r.id)}">${escapeHtml(r.title)}</a></td>
+              <td>${escapeHtml(r.status)}</td>
+              <td>${escapeHtml(on)}</td>
+              <td><button type="button" class="btn btn-ghost btn-sm" data-del="${escapeHtml(r.id)}">Remove</button></td>
+            </tr>`;
+          })
+          .join("");
+
+        document.querySelectorAll("[data-del]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-del");
+            const next = Store.getRequests().filter((r) => r.id !== id);
+            Store.saveRequests(next);
+            refresh();
+          });
+        });
+      }
+
+      refresh();
+    </script>
+  </body>
+</html>

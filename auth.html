@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sign in — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="index.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <div class="nav-actions">
+          <a class="btn btn-ghost" href="index.html">Home</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="section">
+      <div class="container" style="max-width: 440px">
+        <div class="page-title">
+          <h1>Welcome back</h1>
+          <p>Log in or create an account. Demo: demo@helplytics.local / demo123</p>
+        </div>
+
+        <div id="alert"></div>
+
+        <div class="card">
+          <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem">
+            <button type="button" class="btn btn-secondary btn-block" id="tab-login">Log in</button>
+            <button type="button" class="btn btn-ghost btn-block" id="tab-signup">Sign up</button>
+          </div>
+
+          <form id="form-login" autocomplete="on">
+            <div class="form-group">
+              <label for="email">Email</label>
+              <input type="email" id="email" name="email" required />
+            </div>
+            <div class="form-group">
+              <label for="password">Password</label>
+              <input type="password" id="password" name="password" required />
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Continue</button>
+          </form>
+
+          <form id="form-signup" class="hidden" autocomplete="on">
+            <div class="form-group">
+              <label for="su-email">Email</label>
+              <input type="email" id="su-email" name="email" required />
+            </div>
+            <div class="form-group">
+              <label for="su-password">Password</label>
+              <input type="password" id="su-password" name="password" required minlength="4" />
+            </div>
+            <div class="form-group">
+              <span style="font-size: 0.85rem; font-weight: 600">Role</span>
+              <div class="role-options" style="margin-top: 0.35rem">
+                <label><input type="radio" name="role" value="need" /> Need help</label>
+                <label><input type="radio" name="role" value="help" /> Can help</label>
+                <label
+                  ><input type="radio" name="role" value="both" checked />
+                  Both</label
+                >
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Create account</button>
+          </form>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <style>
+      .hidden {
+        display: none !important;
+      }
+    </style>
+    <script type="module">
+      import * as Store from "./js/storage.js";
+
+      Store.seedDemoIfEmpty();
+      const existing = Store.getCurrentUser();
+      if (existing) {
+        window.location.href = existing.name ? "dashboard.html" : "onboarding.html";
+      }
+
+      const tabLogin = document.getElementById("tab-login");
+      const tabSignup = document.getElementById("tab-signup");
+      const formLogin = document.getElementById("form-login");
+      const formSignup = document.getElementById("form-signup");
+
+      function showAlert(msg, kind) {
+        const el = document.getElementById("alert");
+        el.innerHTML = msg
+          ? `<div class="alert ${kind === "err" ? "alert-error" : "alert-success"}">${msg}</div>`
+          : "";
+      }
+
+      tabLogin.addEventListener("click", () => {
+        formLogin.classList.remove("hidden");
+        formSignup.classList.add("hidden");
+        tabLogin.className = "btn btn-secondary btn-block";
+        tabSignup.className = "btn btn-ghost btn-block";
+      });
+      tabSignup.addEventListener("click", () => {
+        formSignup.classList.remove("hidden");
+        formLogin.classList.add("hidden");
+        tabSignup.className = "btn btn-secondary btn-block";
+        tabLogin.className = "btn btn-ghost btn-block";
+      });
+
+      formLogin.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const email = document.getElementById("email").value;
+        const password = document.getElementById("password").value;
+        const res = Store.loginUser(email, password);
+        if (!res.ok) {
+          showAlert(res.error, "err");
+          return;
+        }
+        const u = Store.getCurrentUser();
+        if (u && !u.name) window.location.href = "onboarding.html";
+        else window.location.href = "dashboard.html";
+      });
+
+      formSignup.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const email = document.getElementById("su-email").value;
+        const password = document.getElementById("su-password").value;
+        const roleEl = document.querySelector('input[name="role"]:checked');
+        const roleMap = { need: "need_help", help: "can_help", both: "both" };
+        const role = roleMap[roleEl ? roleEl.value : "both"];
+        const res = Store.registerUser({ email, password, name: "", role });
+        if (!res.ok) {
+          showAlert(res.error, "err");
+          return;
+        }
+        showAlert("Account created. Complete your profile.", "ok");
+        window.location.href = "onboarding.html";
+      });
+    </script>
+  </body>
+</html>

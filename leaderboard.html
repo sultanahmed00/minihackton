@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Leaderboard — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="leaderboard.html">Leaderboard</a></li>
+            <li><a href="explore.html">Explore</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <a class="btn btn-ghost" href="auth.html">Log in</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>Top helpers</h1>
+        <p>Rankings by trust score and contributions. Badges highlight consistency.</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container" style="max-width: 640px">
+          <div class="card">
+            <div id="board"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import * as Store from "./js/storage.js";
+      import { escapeHtml } from "./js/app.js";
+
+      Store.seedDemoIfEmpty();
+      const users = Store.getUsers().slice().sort((a, b) => (b.trustScore ?? 0) - (a.trustScore ?? 0));
+
+      document.getElementById("board").innerHTML = users
+        .map((u, i) => {
+          const rank = i + 1;
+          const badges = (u.badges || []).map((b) => `<span class="badge badge-cat">${escapeHtml(b)}</span>`).join(" ");
+          return `<div class="rank-row">
+            <span class="rank-num">#${rank}</span>
+            <div style="flex:1">
+              <strong>${escapeHtml(u.name || u.email)}</strong>
+              <div class="card-muted" style="font-size:0.85rem">Trust ${u.trustScore ?? 10} · Helped ${u.helpedCount ?? 0} · Contributions ${u.contributions ?? 0}</div>
+              <div style="margin-top:0.35rem">${badges}</div>
+            </div>
+          </div>`;
+        })
+        .join("");
+    </script>
+  </body>
+</html>

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Profile — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="profile.html">Profile</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>Your profile</h1>
+        <p>Identity, skills, contributions, trust score, and badges.</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container">
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top: 0">Info</h3>
+              <p><strong>Name:</strong> <span id="name"></span></p>
+              <p><strong>Email:</strong> <span id="email"></span></p>
+              <p><strong>Role:</strong> <span id="role"></span></p>
+              <p><strong>Location:</strong> <span id="location"></span></p>
+              <p><strong>Skills:</strong> <span id="skills"></span></p>
+              <p><strong>Interests:</strong> <span id="interests"></span></p>
+            </div>
+            <div class="card">
+              <h3 style="margin-top: 0">Trust &amp; impact</h3>
+              <p><strong>Trust score:</strong> <span id="trust"></span></p>
+              <p><strong>Times helped others:</strong> <span id="helped"></span></p>
+              <p><strong>Contributions (solved assists):</strong> <span id="contrib"></span></p>
+              <p><strong>Badges:</strong></p>
+              <div id="badges"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, escapeHtml, Store } from "./js/app.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      const roleLabel = {
+        need_help: "Need help",
+        can_help: "Can help",
+        both: "Both",
+      };
+
+      document.getElementById("name").textContent = user.name;
+      document.getElementById("email").textContent = user.email;
+      document.getElementById("role").textContent = roleLabel[user.role] || user.role || "—";
+      document.getElementById("location").textContent = user.location || "—";
+      document.getElementById("skills").textContent = (user.skills || []).join(", ") || "—";
+      document.getElementById("interests").textContent = (user.interests || []).join(", ") || "—";
+      document.getElementById("trust").textContent = String(user.trustScore ?? 10);
+      document.getElementById("helped").textContent = String(user.helpedCount ?? 0);
+      document.getElementById("contrib").textContent = String(user.contributions ?? 0);
+      document.getElementById("badges").innerHTML = (user.badges || [])
+        .map((b) => `<span class="badge badge-cat" style="margin-right:0.35rem">${escapeHtml(b)}</span>`)
+        .join(" ");
+    </script>
+  </body>
+</html>

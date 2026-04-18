@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="explore.html">Explore</a></li>
+            <li><a href="create-request.html">Create</a></li>
+            <li><a href="messaging.html">Messages</a></li>
+            <li><a href="notifications.html">Notifications</a></li>
+            <li><a href="ai-center.html">AI Center</a></li>
+            <li><a href="leaderboard.html">Leaderboard</a></li>
+            <li><a href="profile.html">Profile</a></li>
+            <li><a href="admin.html">Admin</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1 id="welcome">Dashboard</h1>
+        <p>Your overview, recent activity, and quick actions.</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container">
+          <div class="grid-4" id="stats"></div>
+
+          <div class="grid-2" style="margin-top: 1.5rem">
+            <div class="card">
+              <h3 style="margin-top: 0">Recent requests</h3>
+              <div id="recent"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin-top: 0">AI insights</h3>
+              <p class="card-muted" id="insight-text"></p>
+              <div class="ai-panel" style="margin-top: 0.75rem">
+                <p class="ai-hint" style="margin: 0" id="insight-extra"></p>
+              </div>
+              <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; gap: 0.5rem">
+                <a class="btn btn-primary btn-sm" href="create-request.html">New request</a>
+                <a class="btn btn-secondary btn-sm" href="explore.html">Explore feed</a>
+                <a class="btn btn-secondary btn-sm" href="ai-center.html">Open AI Center</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, formatDate, escapeHtml, Store } from "./js/app.js";
+      import { trendInsights } from "./js/ai.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      document.getElementById("welcome").textContent = `Hi, ${user.name}`;
+
+      const requests = Store.getRequests().sort((a, b) => b.createdAt - a.createdAt);
+      const mine = requests.filter((r) => r.userId === user.id);
+      const insights = trendInsights(requests);
+
+      const openMine = mine.filter((r) => r.status === "open").length;
+      const helping = requests.filter((r) => (r.helpers || []).includes(user.id)).length;
+
+      document.getElementById("stats").innerHTML = [
+        { label: "Your open requests", value: openMine },
+        { label: "Requests you're helping", value: helping },
+        { label: "Community open requests", value: insights.openRequests },
+        { label: "Trust score", value: user.trustScore ?? 10 },
+      ]
+        .map(
+          (s) => `
+        <div class="card stat-card">
+          <div class="value">${s.value}</div>
+          <div class="label">${escapeHtml(s.label)}</div>
+        </div>`
+        )
+        .join("");
+
+      const recent = requests.slice(0, 5);
+      document.getElementById("recent").innerHTML = recent.length
+        ? recent
+            .map(
+              (r) => `
+          <div class="request-row">
+            <div>
+              <h3><a href="request-detail.html?id=${encodeURIComponent(r.id)}">${escapeHtml(r.title)}</a></h3>
+              <div class="request-meta">
+                <span class="badge badge-cat">${escapeHtml(r.category || "General")}</span>
+                <span class="badge ${
+                  r.urgency === "urgent"
+                    ? "badge-urgent"
+                    : r.urgency === "medium"
+                      ? "badge-medium"
+                      : "badge-low"
+                }">${escapeHtml(r.urgency)}</span>
+                <span class="card-muted">${formatDate(r.createdAt)}</span>
+              </div>
+            </div>
+          </div>`
+            )
+            .join("")
+        : `<p class="empty-state">No requests yet. <a href="create-request.html">Create one</a>.</p>`;
+
+      document.getElementById("insight-text").textContent = `Top category in the community right now: ${insights.topCategory}. ${insights.openRequests} requests are still open.`;
+      document.getElementById("insight-extra").textContent =
+        mine.length === 0
+          ? "Tip: posting a specific title and a short problem statement gets faster responses."
+          : "You're active in the community — consider helping one open request that matches your skills.";
+    </script>
+  </body>
+</html>

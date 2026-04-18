@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Messages — Helplytics AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,600;0,9..40,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="logo" href="dashboard.html"><span class="logo-mark">H</span> Helplytics AI</a>
+        <nav>
+          <ul class="nav-links">
+            <li><a href="dashboard.html">Dashboard</a></li>
+            <li><a href="messaging.html">Messages</a></li>
+            <li><a href="explore.html">Explore</a></li>
+          </ul>
+        </nav>
+        <div class="nav-actions">
+          <button type="button" class="btn btn-ghost" data-logout>Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <div class="page-title container">
+        <h1>Messages</h1>
+        <p>Basic threads tied to a help request. Select a conversation below.</p>
+      </div>
+
+      <section class="section" style="padding-top: 0">
+        <div class="container">
+          <div class="grid-2">
+            <div class="card">
+              <h3 style="margin-top: 0">Conversations</h3>
+              <div id="threads"></div>
+            </div>
+            <div class="card">
+              <h3 style="margin-top: 0" id="thread-title">Select a thread</h3>
+              <div class="chat-thread" id="chat"></div>
+              <form class="chat-input-row" id="send-form">
+                <input type="text" id="msg-body" placeholder="Write a message…" autocomplete="off" />
+                <button type="submit" class="btn btn-primary">Send</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">Helplytics AI</div>
+    </footer>
+
+    <script type="module">
+      import { initShell, formatDate, escapeHtml, Store } from "./js/app.js";
+
+      const user = initShell({ requireAuth: true, requireOnboarding: true });
+      if (!user) throw new Error("no user");
+
+      const params = new URLSearchParams(window.location.search);
+      let activeRequestId = params.get("request");
+
+      const users = Store.getUsers();
+      function nameOf(id) {
+        const u = users.find((x) => x.id === id);
+        return u ? u.name : id;
+      }
+
+      function relevantRequests() {
+        const reqs = Store.getRequests();
+        return reqs.filter((r) => {
+          if (r.userId === user.id) return true;
+          if ((r.helpers || []).includes(user.id)) return true;
+          return Store.getMessages().some(
+            (m) => m.requestId === r.id && (m.fromId === user.id || m.toId === user.id)
+          );
+        });
+      }
+
+      function otherParty(r) {
+        if (r.userId === user.id) {
+          const h = (r.helpers || [])[0];
+          return h || r.userId;
+        }
+        return r.userId;
+      }
+
+      function renderThreads() {
+        const reqs = relevantRequests();
+        const el = document.getElementById("threads");
+        if (!reqs.length) {
+          el.innerHTML = `<p class="empty-state">No threads yet. Join a request or create one.</p>`;
+          return;
+        }
+        el.innerHTML = reqs
+          .map((r) => {
+            const active = r.id === activeRequestId ? "font-weight:700" : "";
+            return `<div class="request-row" style="cursor:pointer;padding:0.5rem 0" data-rid="${r.id}">
+              <div style="${active}">
+                <strong>${escapeHtml(r.title)}</strong>
+                <div class="card-muted" style="font-size:0.8rem">${escapeHtml(r.status)} · ${formatDate(r.createdAt)}</div>
+              </div>
+            </div>`;
+          })
+          .join("");
+        el.querySelectorAll("[data-rid]").forEach((row) => {
+          row.addEventListener("click", () => {
+            activeRequestId = row.getAttribute("data-rid");
+            history.replaceState({}, "", "messaging.html?request=" + encodeURIComponent(activeRequestId));
+            renderThreads();
+            renderChat();
+          });
+        });
+      }
+
+      function renderChat() {
+        if (!activeRequestId) {
+          document.getElementById("thread-title").textContent = "Select a thread";
+          document.getElementById("chat").innerHTML = "";
+          document.getElementById("msg-body").disabled = true;
+          document.querySelector("#send-form button").disabled = true;
+          return;
+        }
+        const r = Store.getRequestById(activeRequestId);
+        if (!r) return;
+        const other = otherParty(r);
+        const isOwner = r.userId === user.id;
+        const hasHelpers = (r.helpers || []).length > 0;
+        const canSend = !isOwner || hasHelpers;
+        document.getElementById("msg-body").disabled = !canSend;
+        document.querySelector("#send-form button").disabled = !canSend;
+        document.getElementById("thread-title").textContent = `${escapeHtml(r.title)} · with ${escapeHtml(nameOf(other))}${!canSend && isOwner ? " (waiting for a helper)" : ""}`;
+
+        const msgs = Store.getMessages()
+          .filter((m) => m.requestId === activeRequestId)
+          .sort((a, b) => a.createdAt - b.createdAt);
+        document.getElementById("chat").innerHTML = msgs.length
+          ? msgs
+              .map((m) => {
+                const me = m.fromId === user.id;
+                return `<div class="msg ${me ? "me" : "them"}">
+                <div class="who">${escapeHtml(nameOf(m.fromId))} · ${formatDate(m.createdAt)}</div>
+                ${escapeHtml(m.body)}
+              </div>`;
+              })
+              .join("")
+          : `<p class="card-muted" style="margin:0">No messages yet — say hello.</p>`;
+        const box = document.getElementById("chat");
+        box.scrollTop = box.scrollHeight;
+      }
+
+      document.getElementById("send-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!activeRequestId) return;
+        const body = document.getElementById("msg-body").value.trim();
+        if (!body) return;
+        const r = Store.getRequestById(activeRequestId);
+        if (!r) return;
+        const isOwner = r.userId === user.id;
+        if (isOwner && !(r.helpers || []).length) return;
+        const toId = r.userId === user.id ? (r.helpers || [])[0] : r.userId;
+        Store.addMessage({
+          id: "m_" + Date.now(),
+          requestId: activeRequestId,
+          fromId: user.id,
+          toId,
+          body,
+          createdAt: Date.now(),
+        });
+        document.getElementById("msg-body").value = "";
+        renderChat();
+      });
+
+      if (!activeRequestId) {
+        const first = relevantRequests()[0];
+        if (first) {
+          activeRequestId = first.id;
+          history.replaceState({}, "", "messaging.html?request=" + encodeURIComponent(activeRequestId));
+        }
+      }
+      renderThreads();
+      renderChat();
+    </script>
+  </body>
+</html>
